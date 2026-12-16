@@ -18,3 +18,13 @@ def enable_pgvector():
     """Turns on the pgvector extension once (safe to run again)."""
     with engine.begin() as conn:
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+
+
+
+def create_vector_index():
+    """HNSW index: makes 'find the closest chunks' fast, even with thousands of chunks."""
+    with engine.begin() as conn:
+        conn.execute(text(
+            "CREATE INDEX IF NOT EXISTS chunks_embedding_hnsw "
+            "ON chunks USING hnsw (embedding vector_cosine_ops)"
+        ))
