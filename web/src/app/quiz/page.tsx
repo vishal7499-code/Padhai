@@ -2,7 +2,8 @@
 
 import { FormEvent, useState } from "react";
 import Nav from "@/components/Nav";
-import { makeQuiz, type QuizQuestion } from "@/lib/api";
+import { makeQuiz, submitQuiz, type QuizQuestion, type SubmitResponse } from "@/lib/api";
+import { getStudentKey } from "@/lib/student";
 
 const TOPICS = ["Word 365 new features", "Copilot", "Office 2013", "Excel naye functions"];
 const LETTERS = ["A", "B", "C", "D"];
@@ -11,8 +12,10 @@ export default function QuizPage() {
   const [topic, setTopic] = useState("");
   const [count, setCount] = useState(5);
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
+  const [quizId, setQuizId] = useState<number | null>(null);
   const [answers, setAnswers] = useState<(number | null)[]>([]);
-  const [submitted, setSubmitted] = useState(false);
+  const [result, setResult] = useState<SubmitResponse | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -23,11 +26,12 @@ export default function QuizPage() {
     setLoading(true);
     setError("");
     setQuestions([]);
-    setSubmitted(false);
+    setResult(null);
     try {
       const res = await makeQuiz(chosen, count);
       if (res.questions.length === 0) setError(res.message || "Could not make a quiz on this topic.");
       setQuestions(res.questions);
+      setQuizId(res.quiz_id);
       setAnswers(res.questions.map(() => null));
     } catch (err) {
       setError((err as Error).message);
@@ -41,13 +45,25 @@ export default function QuizPage() {
     start(topic);
   }
 
+  async function submit() {
+    if (quizId === null || submitting) return;
+    setSubmitting(true);
+    setError("");
+    try {
+      setResult(await submitQuiz(quizId, getStudentKey(), answers));
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   function choose(q: number, option: number) {
-    if (submitted) return;
+    if (result) return;
     setAnswers((a) => a.map((v, i) => (i === q ? option : v)));
   }
 
   const answered = answers.filter((a) => a !== null).length;
-  const score = questions.reduce((s, q, i) => s + (answers[i] === q.correct ? 1 : 0), 0);
 
   return (
     <main className="mx-auto max-w-2xl px-4 pb-16">
@@ -101,19 +117,21 @@ export default function QuizPage() {
 
       {questions.length > 0 && (
         <section className="mt-6 space-y-4">
-          {submitted && (
+          {result && (
             <div className="rounded-2xl bg-teal-700 p-5 text-center text-white">
               <p className="text-sm uppercase tracking-wide">Your score</p>
               <p className="text-4xl font-bold">
-                {score} / {questions.length}
+                {result.score} / {result.total}
               </p>
               <p className="mt-1">
-                {score === questions.length ? "Excellent! 🎉" : score >= questions.length / 2 ? "Good work! Revise the red ones. 👍" : "Keep practising. Read the pages shown below. 📖"}
+                {result.score === result.total ? "Excellent! 🎉" : result.score >= result.total / 2 ? "Good work! Revise the red ones. 👍" : "Keep practising. Read the pages shown below. 📖"}
               </p>
             </div>
           )}
 
-          {questions.map((q, qi) => (
+          {questions.map((q, qi) => {
+            const r = result?.results[qi];
+            return (
             <div key={qi} className="rounded-2xl border border-slate-200 bg-white p-4">
               <p className="mb-3 font-semibold text-slate-900">
                 {qi + 1}. {q.question}
@@ -122,14 +140,14 @@ export default function QuizPage() {
                 {q.options.map((opt, oi) => {
                   const picked = answers[qi] === oi;
                   let style = picked ? "border-teal-600 bg-teal-50" : "border-slate-200 hover:bg-slate-50";
-                  if (submitted && oi === q.correct) style = "border-green-600 bg-green-50";
-                  else if (submitted && picked) style = "border-red-500 bg-red-50";
+                  if (r && oi === r.correct) style = "border-green-600 bg-green-50";
+                  else if (r && picked) style = "border-red-500 bg-red-50";
                   return (
                     <button
                       type="button"
                       key={oi}
                       onClick={() => choose(qi, oi)}
-                      disabled={submitted}
+                      disabled={!!r}
                       className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left ${style}`}
                     >
                       <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-bold">
@@ -140,22 +158,23 @@ export default function QuizPage() {
                   );
                 })}
               </div>
-              {submitted && (
+              {r && (
                 <p className="mt-3 text-sm text-slate-600">
-                  {answers[qi] === q.correct ? "✅ " : "❌ "}
-                  {q.explanation} <span className="text-slate-400">(📄 Page {q.page})</span>
+                  {r.is_correct ? "✅ " : "❌ "}
+                  {r.explanation} <span className="text-slate-400">(📄 Page {r.page})</span>
                 </p>
               )}
             </div>
-          ))}
+            );
+          })}
 
-          {!submitted ? (
+          {!result ? (
             <button
-              onClick={() => setSubmitted(true)}
-              disabled={answered < questions.length}
+              onClick={submit}
+              disabled={submitting || answered < questions.length}
               className="w-full rounded-xl bg-teal-700 py-3 font-semibold text-white disabled:opacity-50"
             >
-              {answered < questions.length ? `Answer all questions (${answered}/${questions.length})` : "Submit"}
+              {submitting ? "Checking…" : answered < questions.length ? `Answer all questions (${answered}/${questions.length})` : "Submit"}
             </button>
           ) : (
             <button onClick={() => start(topic)} className="w-full rounded-xl border border-teal-700 py-3 font-semibold text-teal-700">

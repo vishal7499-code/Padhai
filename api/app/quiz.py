@@ -67,3 +67,26 @@ def generate_quiz(db: Session, topic: str, count: int = 5, course: str | None = 
             break
 
     return {"topic": topic, "questions": questions, "message": "" if questions else "Could not make a quiz. Please try again."}
+    
+
+def public_questions(questions: list[dict]) -> list[dict]:
+    """What the student sees before submitting: no correct answers, no explanations."""
+    return [{"question": q["question"], "options": q["options"]} for q in questions]
+
+
+def grade(questions: list[dict], answers: list[int | None]) -> tuple[int, list[dict]]:
+    """Checks the answers on the server. Returns (score, result for each question)."""
+    results = []
+    for i, q in enumerate(questions):
+        picked = answers[i] if i < len(answers) else None
+        results.append(
+            {
+                "question": q["question"],
+                "picked": picked,
+                "correct": q["correct"],
+                "is_correct": picked == q["correct"],
+                "explanation": q["explanation"],
+                "page": q["page"],
+            }
+        )
+    return sum(r["is_correct"] for r in results), results
