@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.ai import AIError
 from app.answer import answer_question
+from app.quiz import generate_quiz
 from app.documents import get_db
 from app.search import search_chunks
 
@@ -39,5 +40,20 @@ def ask(body: AskBody, db: Session = Depends(get_db)):
     """Answers a question from the notes, with the page numbers it used."""
     try:
         return answer_question(db, body.question.strip(), body.course)
+    except AIError as err:
+        raise HTTPException(503, str(err))
+
+
+class QuizBody(BaseModel):
+    topic: str = Field(min_length=2, max_length=100)
+    count: int = Field(default=5, ge=3, le=10)
+    course: str | None = None
+
+
+@router.post("/quiz")
+def quiz(body: QuizBody, db: Session = Depends(get_db)):
+    """Makes a practice MCQ quiz on a topic, only from the notes."""
+    try:
+        return generate_quiz(db, body.topic.strip(), body.count, body.course)
     except AIError as err:
         raise HTTPException(503, str(err))

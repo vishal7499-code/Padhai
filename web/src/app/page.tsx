@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { askQuestion, type Source } from "@/lib/api";
-
+import Nav from "@/components/Nav";
 type Message =
   | { role: "student"; text: string }
   | { role: "padhai"; text: string; found: boolean; sources: Source[] }
@@ -79,10 +79,10 @@ export default function Home() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col px-4">
-      <header className="py-6">
-        <h1 className="text-3xl font-bold text-slate-900">PadhAI 📚</h1>
-        <p className="text-slate-600">Ask anything from your ACME notes, in Hindi or English.</p>
-      </header>
+     <header className="pb-4">
+  <Nav active="ask" />
+  <p className="text-slate-600">Ask anything from your ACME notes, in Hindi or English.</p>
+</header>
 
       <section className="flex-1 space-y-4 pb-4">
         {messages.length === 0 && (
