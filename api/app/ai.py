@@ -105,3 +105,27 @@ def embed_texts(texts: list[str], task: str = "RETRIEVAL_DOCUMENT") -> list[list
 
 def embed_query(question: str) -> list[float]:
     return embed_texts([question], task="RETRIEVAL_QUERY")[0]
+
+
+
+# ---------- Answers ----------
+
+ANSWER_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+
+
+def generate_json(system: str, prompt: str, max_tokens: int = 2048) -> dict:
+    """Asks Gemini for a reply in JSON and returns it as a Python dict."""
+    import json
+
+    body = {
+        "systemInstruction": {"parts": [{"text": system}]},
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2, "maxOutputTokens": max_tokens},
+    }
+    data = _post(f"{BASE}/{ANSWER_MODEL}:generateContent", body)
+    parts = (data.get("candidates") or [{}])[0].get("content", {}).get("parts", [])
+    text = "".join(p.get("text", "") for p in parts)
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        raise AIError("The AI gave an unclear reply. Please ask again.")

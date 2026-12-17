@@ -7,7 +7,7 @@ from sqlalchemy import text
 from app.db import create_vector_index, enable_pgvector, engine
 from app.documents import router as documents_router
 from app.models import Base
-
+from app.ask import router as ask_router
 app = FastAPI(title="PadhAI API", version="0.1.0")
 
 app.add_middleware(
@@ -18,7 +18,7 @@ app.add_middleware(
 )
 
 app.include_router(documents_router)
-
+app.include_router(ask_router)
 
 @app.on_event("startup")
 def startup():
